@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { ArrowRight, Globe, LockKeyhole, Mail } from "lucide-react";
+import { Logo } from "@/components/logo";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+
+export default function LoginPage() {
+  return (
+    <main className="min-h-screen">
+      <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-4">
+        <div className="flex items-center justify-between">
+          <Logo />
+        </div>
+        <div className="grid flex-1 place-items-center">
+          <Card className="w-full max-w-md p-6">
+            <div className="text-center">
+              <h1 className="font-display text-3xl font-bold tracking-tight">Welcome back</h1>
+              <p className="mt-3 text-sm leading-6 text-secondary">
+                A clean realtime messaging workspace with responsive chat, profile editing, and theme-aware polish.
+              </p>
+            </div>
+
+            <form className="mt-6 space-y-3.5">
+              <div className="space-y-2 text-left">
+                <label className="text-sm font-medium">Email</label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
+                  <Input type="email" placeholder="you@example.com" className="pl-10" />
+                </div>
+              </div>
+
+              <div className="space-y-2 text-left">
+                <div className="flex items-center justify-between gap-3">
+                  <label className="text-sm font-medium">Password</label>
+                  <button type="button" className="text-xs font-medium text-primary">
+                    Forgot password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
+                  <Input type="password" placeholder="Enter your password" className="pl-10" />
+                </div>
+              </div>
+
+              <Link href="/chat" className="block">
+                <Button className="h-11 w-full rounded-xl text-base">
+                  Login
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </form>
+
+            <div className="my-5 flex items-center gap-3">
+              <div className="h-px flex-1 bg-border" />
+              <span className="text-xs font-semibold uppercase tracking-[0.18em] text-secondary">or</span>
+              <div className="h-px flex-1 bg-border" />
+            </div>
+
+            <Button variant="outline" className="h-11 w-full rounded-xl text-base">
+              <Globe className="h-4 w-4" />
+              Continue with Google
+            </Button>
+
+            <p className="mt-5 text-center text-sm text-secondary">
+              Don&apos;t have an account?{" "}
+              <Link href="/signup" className="font-semibold text-primary">
+                Sign up
+              </Link>
+            </p>
+          </Card>
+        </div>
+      </div>
+    </main>
+  );
+}

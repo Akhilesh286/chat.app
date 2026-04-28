@@ -1,0 +1,134 @@
+# =========================
+
+# OS / Editor
+
+# =========================
+
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# =========================
+
+# ENV / Secrets
+
+# =========================
+
+.env
+.env.*
+*.env
+*.local
+
+# =========================
+
+# Python / Django
+
+# =========================
+
+**pycache**/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+
+.venv/
+venv/
+env/
+ENV/
+
+# Django stuff
+
+*.log
+*.pot
+*.pyc
+db.sqlite3
+db.sqlite3-journal
+
+# Media / static (optional — keep if you don't want uploads tracked)
+
+media/
+staticfiles/
+
+# Migrations (optional: usually keep them!)
+
+# */migrations/*
+
+# !*/migrations/**init**.py
+
+# Testing / coverage
+
+htmlcov/
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+
+# Type checkers
+
+.mypy_cache/
+.pyre/
+
+# =========================
+
+# Node / Next.js
+
+# =========================
+
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Next.js build
+
+.next/
+out/
+build/
+
+# Misc
+
+dist/
+coverage/
+
+# =========================
+
+# Lock files (keep ONE depending on your package manager)
+
+# =========================
+
+# package-lock.json
+
+# yarn.lock
+
+# pnpm-lock.yaml
+
+# =========================
+
+# Docker (if used)
+
+# =========================
+
+docker-compose.override.yml
+
+# =========================
+
+# Logs
+
+# =========================
+
+logs/
+*.log
+
+# =========================
+
+# Misc
+
+# =========================
+
+*.bak
+*.tmp
+*.temp

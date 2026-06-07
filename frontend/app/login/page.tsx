@@ -1,11 +1,25 @@
+ "use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Globe, LockKeyhole, Mail } from "lucide-react";
+import { useState } from "react";
+import { login } from "@/lib/api";
+import { useChatStore } from "@/store/chatStore";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 export default function LoginPage() {
+  const router = useRouter();
+  const upsertCurrentUser = useChatStore((state) => state.upsertCurrentUser);
+  const loadInitialData = useChatStore((state) => state.loadInitialData);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   return (
     <main className="min-h-screen">
       <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-4">
@@ -21,12 +35,30 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <form className="mt-6 space-y-3.5">
+            <form
+              className="mt-6 space-y-3.5"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                setSubmitting(true);
+                setError(null);
+
+                try {
+                  const user = await login({ username, password });
+                  upsertCurrentUser(user);
+                  await loadInitialData();
+                  router.push("/chat");
+                } catch {
+                  setError("Login failed. Check your username and password.");
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+            >
               <div className="space-y-2 text-left">
-                <label className="text-sm font-medium">Email</label>
+                <label className="text-sm font-medium">Username</label>
                 <div className="relative">
                   <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
-                  <Input type="email" placeholder="you@example.com" className="pl-10" />
+                  <Input value={username} onChange={(event) => setUsername(event.target.value)} placeholder="your_username" className="pl-10" />
                 </div>
               </div>
 
@@ -39,16 +71,16 @@ export default function LoginPage() {
                 </div>
                 <div className="relative">
                   <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
-                  <Input type="password" placeholder="Enter your password" className="pl-10" />
+                  <Input value={password} onChange={(event) => setPassword(event.target.value)} type="password" placeholder="Enter your password" className="pl-10" />
                 </div>
               </div>
 
-              <Link href="/chat" className="block">
-                <Button className="h-11 w-full rounded-xl text-base">
-                  Login
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
+              {error ? <p className="text-sm text-rose-500">{error}</p> : null}
+
+              <Button type="submit" className="h-11 w-full rounded-xl text-base" disabled={submitting}>
+                {submitting ? "Logging in..." : "Login"}
+                {!submitting ? <ArrowRight className="h-4 w-4" /> : null}
+              </Button>
             </form>
 
             <div className="my-5 flex items-center gap-3">

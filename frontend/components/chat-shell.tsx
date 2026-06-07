@@ -1,7 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { hasSession } from "@/lib/auth";
 import { ChatWebSocket } from "@/lib/websocket";
 import { useChatStore } from "@/store/chatStore";
 import { ChatHeader } from "./chat-header";
@@ -17,17 +19,18 @@ export function ChatShell() {
     conversations,
     activeConversationId,
     messages,
-    onlineUsers,
     typing,
     loadingMessages,
     loadInitialData,
-    sendMessage,
     receiveMessage,
     setTyping,
+    markMessageRead,
     deleteMessage
   } = useChatStore();
+  const router = useRouter();
   const [mobileConversationOpen, setMobileConversationOpen] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
+  const socketRef = useRef<ChatWebSocket | null>(null);
 
   const activeConversation = useMemo(
     () => conversations.find((conversation) => conversation.id === activeConversationId) ?? null,
@@ -35,29 +38,69 @@ export function ChatShell() {
   );
 
   useEffect(() => {
+    if (!hasSession()) {
+      router.replace("/login");
+      return;
+    }
+
     void loadInitialData();
-  }, [loadInitialData]);
+  }, [loadInitialData, router]);
 
   useEffect(() => {
     if (!activeConversationId || !activeConversation || !currentUser) {
       return;
     }
 
+    socketRef.current?.disconnect();
+
     const socket = new ChatWebSocket(activeConversationId, {
       onMessage: receiveMessage,
-      onTyping: setTyping
+      onTyping: ({ userId, isTyping }) => {
+        if (userId === currentUser.id) {
+          return;
+        }
+
+        setTyping(
+          isTyping
+            ? {
+                conversationId: activeConversationId,
+                userId,
+                username: activeConversation.username,
+                isTyping: true
+              }
+            : null
+        );
+      },
+      onRead: ({ messageId, readBy }) => markMessageRead(messageId, readBy)
     });
 
     socket.connect();
-    return () => socket.disconnect();
-  }, [activeConversation, activeConversationId, currentUser, receiveMessage, setTyping]);
+    socketRef.current = socket;
+
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+    };
+  }, [activeConversation, activeConversationId, currentUser, markMessageRead, receiveMessage, setTyping]);
 
   useEffect(() => {
     setSelectedMessageIds([]);
   }, [activeConversationId]);
 
   const activeMessages = activeConversationId ? messages[activeConversationId] ?? [] : [];
-  const isOnline = activeConversation ? onlineUsers.includes(activeConversation.participantId) : false;
+  const isOnline = Boolean(activeConversation?.isOnline);
+
+  useEffect(() => {
+    if (!currentUser || !socketRef.current) {
+      return;
+    }
+
+    activeMessages
+      .filter((message) => message.senderId !== currentUser.id && !message.isRead)
+      .forEach((message) => {
+        socketRef.current?.sendReadReceipt(message.id);
+      });
+  }, [activeMessages, currentUser]);
 
   return (
     <div className="mx-auto flex h-screen max-w-[1450px] gap-2 p-1.5 md:p-2">
@@ -117,19 +160,15 @@ export function ChatShell() {
                   />
                 )}
                 <ChatInput
-                  onSend={sendMessage}
-                  onTyping={(value) =>
-                    setTyping(
-                      value
-                        ? {
-                            conversationId: activeConversation.id,
-                            userId: currentUser?.id ?? "me",
-                            username: currentUser?.username ?? "You",
-                            isTyping: true
-                          }
-                        : null
-                    )
-                  }
+                  onSend={async (value) => {
+                    socketRef.current?.sendMessage(value);
+                  }}
+                  onTyping={(value) => {
+                    socketRef.current?.sendTyping(Boolean(value.trim()));
+                    if (!value.trim()) {
+                      setTyping(null);
+                    }
+                  }}
                 />
               </>
             ) : (

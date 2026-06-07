@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   UserRoundCog
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { ProfileForm } from "@/components/profile-form";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -30,8 +31,10 @@ const sections = [
 type SectionId = (typeof sections)[number]["id"];
 
 export default function DashboardPage() {
+  const router = useRouter();
   const loadInitialData = useChatStore((state) => state.loadInitialData);
   const currentUser = useChatStore((state) => state.currentUser);
+  const resetSession = useChatStore((state) => state.resetSession);
   const [activeSection, setActiveSection] = useState<SectionId>("profile");
 
   useEffect(() => {
@@ -70,12 +73,17 @@ export default function DashboardPage() {
         </nav>
 
         <div className="mt-auto border-t border-border px-1 pt-2.5">
-          <Link href="/login" className="block">
-            <Button variant="ghost" className="w-full justify-start rounded-lg px-2.5">
+          <Button
+            variant="ghost"
+            className="w-full justify-start rounded-lg px-2.5"
+            onClick={() => {
+              resetSession();
+              router.push("/login");
+            }}
+          >
               <LogOut className="h-4 w-4" />
               Logout
-            </Button>
-          </Link>
+          </Button>
         </div>
       </aside>
 

@@ -1,58 +1,201 @@
-import axios from "axios";
-import { mockConversations, mockCurrentUser, mockMessages, mockUsers } from "@/lib/mock-data";
-import { wait } from "@/lib/utils";
+import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { clearTokens, getAccessToken, getRefreshToken, setTokens } from "@/lib/auth";
 import type { Conversation, Message, SearchUserResult, User } from "@/types/chat";
 
+type AuthResponse = {
+  user: BackendUser;
+  access: string;
+  refresh: string;
+};
+
+type BackendUser = {
+  id: number | string;
+  username: string;
+  email: string;
+  avatar?: string | null;
+  bio?: string;
+  is_online?: boolean;
+  last_seen?: string | null;
+};
+
+type BackendConversation = {
+  id: string;
+  created_at: string;
+  participant_id: number | string;
+  participant_username: string;
+  participant_avatar?: string | null;
+  participant_bio?: string;
+  participant_is_online?: boolean;
+  participant_last_seen?: string | null;
+  last_message?: BackendMessage | null;
+  last_message_at?: string | null;
+  unread_count: number;
+};
+
+type BackendMessage = {
+  id: number | string;
+  conversation: string;
+  sender: number | string;
+  sender_username?: string;
+  content: string;
+  is_read?: boolean;
+  created_at: string;
+};
+
+type PaginatedResponse<T> = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+};
+
+const API_ORIGIN = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const API_BASE_URL = `${API_ORIGIN.replace(/\/$/, "")}/api`;
+
 export const apiClient = axios.create({
-  baseURL: "http://localhost:8000",
-  timeout: 4000
+  baseURL: API_BASE_URL,
+  timeout: 8000
 });
 
-async function mockResponse<T>(data: T, ms = 350) {
-  await wait(ms);
-  return data;
+apiClient.interceptors.request.use((config) => {
+  const token = getAccessToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+
+    if (
+      error.response?.status !== 401 ||
+      !originalRequest ||
+      originalRequest._retry ||
+      originalRequest.url?.includes("/auth/login/") ||
+      originalRequest.url?.includes("/auth/register/") ||
+      originalRequest.url?.includes("/auth/refresh/")
+    ) {
+      return Promise.reject(error);
+    }
+
+    const refresh = getRefreshToken();
+    if (!refresh) {
+      clearTokens();
+      return Promise.reject(error);
+    }
+
+    originalRequest._retry = true;
+
+    try {
+      const response = await axios.post<{ access: string }>(`${API_BASE_URL}/auth/refresh/`, { refresh });
+      setTokens({ access: response.data.access, refresh });
+      originalRequest.headers.Authorization = `Bearer ${response.data.access}`;
+      return apiClient(originalRequest);
+    } catch (refreshError) {
+      clearTokens();
+      return Promise.reject(refreshError);
+    }
+  }
+);
+
+function mapUser(user: BackendUser): User {
+  return {
+    id: String(user.id),
+    username: user.username,
+    email: user.email,
+    avatar: user.avatar ?? undefined,
+    bio: user.bio ?? "",
+    isOnline: Boolean(user.is_online),
+    lastSeen: user.last_seen ?? null
+  };
+}
+
+function mapConversation(conversation: BackendConversation): Conversation {
+  return {
+    id: conversation.id,
+    username: conversation.participant_username,
+    avatar: conversation.participant_avatar ?? undefined,
+    lastMessage: conversation.last_message?.content ?? "No messages yet",
+    lastMessageAt: conversation.last_message_at ?? conversation.created_at,
+    unreadCount: conversation.unread_count,
+    participantId: String(conversation.participant_id),
+    isOnline: Boolean(conversation.participant_is_online),
+    lastSeen: conversation.participant_last_seen ?? null
+  };
+}
+
+export function mapMessage(message: BackendMessage): Message {
+  return {
+    id: String(message.id),
+    conversationId: message.conversation,
+    senderId: String(message.sender),
+    senderUsername: message.sender_username,
+    text: message.content,
+    createdAt: message.created_at,
+    status: "sent",
+    isRead: Boolean(message.is_read)
+  };
+}
+
+export async function login(payload: { username: string; password: string }): Promise<User> {
+  const { data } = await apiClient.post<AuthResponse>("/auth/login/", payload);
+  setTokens({ access: data.access, refresh: data.refresh });
+  return mapUser(data.user);
+}
+
+export async function register(payload: { username: string; email: string; password: string }): Promise<User> {
+  const { data } = await apiClient.post<AuthResponse>("/auth/register/", payload);
+  setTokens({ access: data.access, refresh: data.refresh });
+  return mapUser(data.user);
+}
+
+export function logout() {
+  clearTokens();
 }
 
 export async function getConversations(): Promise<Conversation[]> {
-  return mockResponse([...mockConversations]);
+  const { data } = await apiClient.get<BackendConversation[]>("/conversations/");
+  return data.map(mapConversation);
+}
+
+export async function createConversation(userId: string): Promise<Conversation> {
+  const { data } = await apiClient.post<BackendConversation>("/conversations/", { user_id: Number(userId) });
+  return mapConversation(data);
 }
 
 export async function getMessages(conversationId: string): Promise<Message[]> {
-  return mockResponse([...(mockMessages[conversationId] ?? [])], 280);
-}
-
-export async function postMessage(payload: Pick<Message, "conversationId" | "senderId" | "text">): Promise<Message> {
-  const message: Message = {
-    id: crypto.randomUUID(),
-    conversationId: payload.conversationId,
-    senderId: payload.senderId,
-    text: payload.text,
-    createdAt: new Date().toISOString(),
-    status: "sent"
-  };
-
-  return mockResponse(message, 180);
+  const { data } = await apiClient.get<PaginatedResponse<BackendMessage>>(`/conversations/${conversationId}/messages/`);
+  return data.results.map(mapMessage);
 }
 
 export async function searchUsers(query: string): Promise<SearchUserResult[]> {
-  const normalized = query.trim().toLowerCase();
-  const results = normalized
-    ? mockUsers.filter((user) => user.username.toLowerCase().includes(normalized) || user.bio?.toLowerCase().includes(normalized))
-    : [];
-
-  return mockResponse(results, 250);
+  const { data } = await apiClient.get<BackendUser[]>("/users/search/", {
+    params: { q: query }
+  });
+  return data.map((user) => ({
+    id: String(user.id),
+    username: user.username,
+    avatar: user.avatar ?? undefined,
+    bio: user.bio ?? "",
+    isOnline: Boolean(user.is_online),
+    lastSeen: user.last_seen ?? null
+  }));
 }
 
 export async function getMe(): Promise<User> {
-  return mockResponse({ ...mockCurrentUser }, 220);
+  const { data } = await apiClient.get<BackendUser>("/users/me/");
+  return mapUser(data);
 }
 
 export async function updateMe(payload: Partial<User>): Promise<User> {
-  return mockResponse(
-    {
-      ...mockCurrentUser,
-      ...payload
-    },
-    300
-  );
+  const { data } = await apiClient.put<BackendUser>("/users/me/", {
+    username: payload.username,
+    email: payload.email,
+    avatar: payload.avatar,
+    bio: payload.bio
+  });
+  return mapUser(data);
 }

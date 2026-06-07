@@ -12,12 +12,14 @@ export function ProfileForm() {
   const currentUser = useChatStore((state) => state.currentUser);
   const updateProfile = useChatStore((state) => state.updateProfile);
   const [username, setUsername] = useState(currentUser?.username ?? "");
+  const [email, setEmail] = useState(currentUser?.email ?? "");
   const [bio, setBio] = useState(currentUser?.bio ?? "");
   const [preview, setPreview] = useState<string | undefined>(currentUser?.avatar);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setUsername(currentUser?.username ?? "");
+    setEmail(currentUser?.email ?? "");
     setBio(currentUser?.bio ?? "");
     setPreview(currentUser?.avatar);
   }, [currentUser]);
@@ -28,36 +30,31 @@ export function ProfileForm() {
       onSubmit={async (event) => {
         event.preventDefault();
         setSaving(true);
-        await updateProfile({ username, bio, avatar: preview });
+        await updateProfile({ username, email, bio, avatar: preview });
         setSaving(false);
       }}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <Avatar name={username || currentUser?.username || "You"} src={preview} className="h-18 w-18 rounded-xl text-xl" />
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-sidebar px-3 py-2.5 text-sm font-medium transition hover:bg-background">
+        <label className="inline-flex items-center gap-2 rounded-lg border border-border bg-sidebar px-3 py-2.5 text-sm font-medium">
           <Camera className="h-4 w-4" />
-          Avatar preview
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (!file) {
-                return;
-              }
-
-              const reader = new FileReader();
-              reader.onload = () => setPreview(typeof reader.result === "string" ? reader.result : undefined);
-              reader.readAsDataURL(file);
-            }}
-          />
+          Avatar URL
         </label>
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-sm font-semibold">Avatar URL</label>
+        <Input value={preview ?? ""} onChange={(event) => setPreview(event.target.value || undefined)} placeholder="https://example.com/avatar.jpg" />
       </div>
 
       <div className="space-y-2">
         <label className="text-sm font-semibold">Username</label>
         <Input value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Your username" />
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-sm font-semibold">Email</label>
+        <Input value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" type="email" />
       </div>
 
       <div className="space-y-2">

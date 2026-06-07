@@ -6,6 +6,8 @@ export interface User {
   email: string;
   avatar?: string;
   bio?: string;
+  isOnline?: boolean;
+  lastSeen?: string | null;
 }
 
 export interface Conversation {
@@ -16,15 +18,19 @@ export interface Conversation {
   lastMessageAt: string;
   unreadCount: number;
   participantId: string;
+  isOnline?: boolean;
+  lastSeen?: string | null;
 }
 
 export interface Message {
   id: string;
   conversationId: string;
   senderId: string;
+  senderUsername?: string;
   text: string;
   createdAt: string;
   status?: "sending" | "sent";
+  isRead?: boolean;
 }
 
 export interface SearchUserResult {
@@ -32,6 +38,8 @@ export interface SearchUserResult {
   username: string;
   avatar?: string;
   bio?: string;
+  isOnline?: boolean;
+  lastSeen?: string | null;
 }
 
 export interface TypingState {

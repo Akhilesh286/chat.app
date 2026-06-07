@@ -1,46 +1,31 @@
  "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   ArrowRight,
-  CheckCircle2,
   Globe,
-  Loader2,
   LockKeyhole,
   Mail,
-  UserRound,
-  XCircle
+  UserRound
 } from "lucide-react";
+import { register } from "@/lib/api";
+import { useChatStore } from "@/store/chatStore";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-const takenUsernames = new Set(["maya", "noah", "elena", "jordan", "pulsechat", "admin"]);
-
-type UsernameState = "idle" | "checking" | "available" | "taken";
-
 export default function SignUpPage() {
+  const router = useRouter();
+  const upsertCurrentUser = useChatStore((state) => state.upsertCurrentUser);
+  const loadInitialData = useChatStore((state) => state.loadInitialData);
   const [username, setUsername] = useState("");
-  const [usernameState, setUsernameState] = useState<UsernameState>("idle");
-
-  const normalizedUsername = useMemo(() => username.trim().toLowerCase(), [username]);
-
-  useEffect(() => {
-    if (!normalizedUsername) {
-      setUsernameState("idle");
-      return;
-    }
-
-    setUsernameState("checking");
-
-    const timer = window.setTimeout(() => {
-      setUsernameState(takenUsernames.has(normalizedUsername) ? "taken" : "available");
-    }, 450);
-
-    return () => window.clearTimeout(timer);
-  }, [normalizedUsername]);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <main className="min-h-screen">
@@ -57,48 +42,45 @@ export default function SignUpPage() {
               </p>
             </div>
 
-            <form className="mt-6 space-y-3.5">
-              <div className="space-y-2 text-left">
-                <label className="text-sm font-medium">Full name</label>
-                <div className="relative">
-                  <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
-                  <Input type="text" placeholder="Ava Brooks" className="pl-10" />
-                </div>
-                <p className="text-xs text-secondary">Your actual name shown on your profile.</p>
-              </div>
+            <form
+              className="mt-6 space-y-3.5"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                setSubmitting(true);
+                setError(null);
 
+                try {
+                  const user = await register({ username, email, password });
+                  upsertCurrentUser(user);
+                  await loadInitialData();
+                  router.push("/chat");
+                } catch {
+                  setError("Signup failed. Check your details and try again.");
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+            >
               <div className="space-y-2 text-left">
                 <label className="text-sm font-medium">Username</label>
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-secondary">
-                    @
-                  </span>
+                  <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
                   <Input
                     type="text"
                     value={username}
                     onChange={(event) => setUsername(event.target.value.replace(/\s+/g, ""))}
                     placeholder="avabrooks"
-                    className="pl-9 pr-10"
+                    className="pl-10"
                   />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-secondary">
-                    {usernameState === "checking" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                    {usernameState === "available" ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : null}
-                    {usernameState === "taken" ? <XCircle className="h-4 w-4 text-rose-500" /> : null}
-                  </span>
                 </div>
-                <p className="text-xs text-secondary">
-                  {usernameState === "idle" && "Choose a unique username for mentions and profile links."}
-                  {usernameState === "checking" && "Checking username availability..."}
-                  {usernameState === "available" && "Username is available."}
-                  {usernameState === "taken" && "That username is already taken."}
-                </p>
+                <p className="text-xs text-secondary">Choose a unique handle for conversations and search.</p>
               </div>
 
               <div className="space-y-2 text-left">
                 <label className="text-sm font-medium">Email</label>
                 <div className="relative">
                   <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
-                  <Input type="email" placeholder="you@example.com" className="pl-10" />
+                  <Input value={email} onChange={(event) => setEmail(event.target.value)} type="email" placeholder="you@example.com" className="pl-10" />
                 </div>
               </div>
 
@@ -106,16 +88,16 @@ export default function SignUpPage() {
                 <label className="text-sm font-medium">Password</label>
                 <div className="relative">
                   <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
-                  <Input type="password" placeholder="Create a password" className="pl-10" />
+                  <Input value={password} onChange={(event) => setPassword(event.target.value)} type="password" placeholder="Create a password" className="pl-10" />
                 </div>
               </div>
 
-              <Link href="/chat" className="block">
-                <Button className="h-11 w-full rounded-xl text-base">
-                  Create account
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
+              {error ? <p className="text-sm text-rose-500">{error}</p> : null}
+
+              <Button type="submit" className="h-11 w-full rounded-xl text-base" disabled={submitting}>
+                {submitting ? "Creating account..." : "Create account"}
+                {!submitting ? <ArrowRight className="h-4 w-4" /> : null}
+              </Button>
             </form>
 
             <div className="my-5 flex items-center gap-3">

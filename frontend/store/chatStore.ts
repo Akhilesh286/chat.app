@@ -17,6 +17,7 @@ interface ChatStore {
   loadInitialData: () => Promise<void>;
   setActiveConversation: (conversationId: string) => Promise<void>;
   receiveMessage: (message: Message) => void;
+  receiveConversation: (conversation: Conversation) => void;
   setTyping: (typing: TypingState | null) => void;
   updateProfile: (payload: Partial<User>) => Promise<void>;
   upsertCurrentUser: (user: User | null) => void;
@@ -114,6 +115,13 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       )
     }));
   },
+  receiveConversation(conversation) {
+    set((state) => ({
+      conversations: state.conversations.some((current) => current.id === conversation.id)
+        ? [conversation, ...state.conversations.filter((current) => current.id !== conversation.id)]
+        : [conversation, ...state.conversations]
+    }));
+  },
   setTyping(typing) {
     set({ typing });
   },
@@ -126,11 +134,7 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   },
   async startConversation(userId) {
     const conversation = await createConversation(userId);
-    set((state) => ({
-      conversations: state.conversations.some((current) => current.id === conversation.id)
-        ? state.conversations.map((current) => (current.id === conversation.id ? conversation : current))
-        : [conversation, ...state.conversations]
-    }));
+    get().receiveConversation(conversation);
     await get().setActiveConversation(conversation.id);
   },
   markMessageRead(messageId, readBy) {

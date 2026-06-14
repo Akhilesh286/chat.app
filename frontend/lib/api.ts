@@ -3,15 +3,24 @@ import { clearTokens, getAccessToken, getRefreshToken, setTokens } from "@/lib/a
 import type { Conversation, Message, SearchUserResult, User } from "@/types/chat";
 
 type AuthResponse = {
-  user: BackendUser;
+  user: BackendProfileUser;
   access: string;
   refresh: string;
 };
 
-type BackendUser = {
+type BackendProfileUser = {
   id: number | string;
   username: string;
   email: string;
+  avatar?: string | null;
+  bio?: string;
+  is_online?: boolean;
+  last_seen?: string | null;
+};
+
+type BackendSearchUser = {
+  id: number | string;
+  username: string;
   avatar?: string | null;
   bio?: string;
   is_online?: boolean;
@@ -42,7 +51,7 @@ type BackendMessage = {
   created_at: string;
 };
 
-type PaginatedResponse<T> = {
+export type PaginatedResponse<T> = {
   count: number;
   next: string | null;
   previous: string | null;
@@ -101,11 +110,22 @@ apiClient.interceptors.response.use(
   }
 );
 
-function mapUser(user: BackendUser): User {
+function mapUser(user: BackendProfileUser): User {
   return {
     id: String(user.id),
     username: user.username,
     email: user.email,
+    avatar: user.avatar ?? undefined,
+    bio: user.bio ?? "",
+    isOnline: Boolean(user.is_online),
+    lastSeen: user.last_seen ?? null
+  };
+}
+
+function mapSearchUser(user: BackendSearchUser): SearchUserResult {
+  return {
+    id: String(user.id),
+    username: user.username,
     avatar: user.avatar ?? undefined,
     bio: user.bio ?? "",
     isOnline: Boolean(user.is_online),
@@ -125,6 +145,42 @@ function mapConversation(conversation: BackendConversation): Conversation {
     isOnline: Boolean(conversation.participant_is_online),
     lastSeen: conversation.participant_last_seen ?? null
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isBackendSearchUser(value: unknown): value is BackendSearchUser {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    (typeof value.id === "number" || typeof value.id === "string") &&
+    typeof value.username === "string" &&
+    (value.avatar === undefined || value.avatar === null || typeof value.avatar === "string") &&
+    (value.bio === undefined || value.bio === null || typeof value.bio === "string") &&
+    (value.is_online === undefined || typeof value.is_online === "boolean") &&
+    (value.last_seen === undefined || value.last_seen === null || typeof value.last_seen === "string")
+  );
+}
+
+function isPaginatedResponse<T>(
+  value: unknown,
+  itemGuard: (item: unknown) => item is T
+): value is PaginatedResponse<T> {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    typeof value.count === "number" &&
+    (value.next === null || typeof value.next === "string") &&
+    (value.previous === null || typeof value.previous === "string") &&
+    Array.isArray(value.results) &&
+    value.results.every(itemGuard)
+  );
 }
 
 export function mapMessage(message: BackendMessage): Message {
@@ -172,26 +228,24 @@ export async function getMessages(conversationId: string): Promise<Message[]> {
 }
 
 export async function searchUsers(query: string): Promise<SearchUserResult[]> {
-  const { data } = await apiClient.get<BackendUser[]>("/users/search/", {
+  const { data } = await apiClient.get<unknown>("/users/search/", {
     params: { q: query }
   });
-  return data.map((user) => ({
-    id: String(user.id),
-    username: user.username,
-    avatar: user.avatar ?? undefined,
-    bio: user.bio ?? "",
-    isOnline: Boolean(user.is_online),
-    lastSeen: user.last_seen ?? null
-  }));
+
+  if (!isPaginatedResponse(data, isBackendSearchUser)) {
+    throw new Error("Unexpected user search response format.");
+  }
+
+  return data.results.map(mapSearchUser);
 }
 
 export async function getMe(): Promise<User> {
-  const { data } = await apiClient.get<BackendUser>("/users/me/");
+  const { data } = await apiClient.get<BackendProfileUser>("/users/me/");
   return mapUser(data);
 }
 
 export async function updateMe(payload: Partial<User>): Promise<User> {
-  const { data } = await apiClient.put<BackendUser>("/users/me/", {
+  const { data } = await apiClient.put<BackendProfileUser>("/users/me/", {
     username: payload.username,
     email: payload.email,
     avatar: payload.avatar,

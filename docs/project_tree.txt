@@ -1,0 +1,125 @@
+Project Tree
+
+Root
+|-- backend/
+|   |-- README.md
+|   |-- config/
+|   |   |-- manage.py
+|   |   |-- config/
+|   |   |   |-- asgi.py
+|   |   |   |-- settings.py
+|   |   |   |-- urls.py
+|   |   |   `-- wsgi.py
+|   |   |-- chat/
+|   |   |   |-- admin.py
+|   |   |   |-- apps.py
+|   |   |   |-- consumers.py
+|   |   |   |-- middleware.py
+|   |   |   |-- models.py
+|   |   |   |-- routing.py
+|   |   |   |-- serializers.py
+|   |   |   |-- tests.py
+|   |   |   |-- urls.py
+|   |   |   |-- views.py
+|   |   |   `-- migrations/0001_initial.py
+|   |   `-- users/
+|   |       |-- admin.py
+|   |       |-- api_urls.py
+|   |       |-- apps.py
+|   |       |-- models.py
+|   |       |-- serializers.py
+|   |       |-- tests.py
+|   |       |-- urls.py
+|   |       |-- views.py
+|   |       `-- migrations/0001_initial.py
+|   |-- docs/
+|   |   |-- API.md
+|   |   |-- ARCHITECTURE.md
+|   |   |-- AUTHENTICATION.md
+|   |   |-- DATABASE.md
+|   |   |-- DEPLOYMENT.md
+|   |   |-- DEVELOPMENT_ROADMAP.md
+|   |   |-- KNOWN_ISSUES.md
+|   |   |-- OVERVIEW.md
+|   |   |-- REDIS.md
+|   |   |-- SETUP.md
+|   |   `-- TESTING.md
+|   |-- main.py
+|   |-- pyproject.toml
+|   `-- uv.lock
+|-- frontend/
+|   |-- app/
+|   |   |-- chat/page.tsx
+|   |   |-- dashboard/page.tsx
+|   |   |-- globals.css
+|   |   |-- layout.tsx
+|   |   |-- login/page.tsx
+|   |   |-- page.tsx
+|   |   |-- profile/page.tsx
+|   |   |-- providers.tsx
+|   |   |-- signin/page.tsx
+|   |   `-- signup/page.tsx
+|   |-- components/
+|   |   |-- avatar.tsx
+|   |   |-- chat-header.tsx
+|   |   |-- chat-input.tsx
+|   |   |-- chat-shell.tsx
+|   |   |-- conversation-item.tsx
+|   |   |-- logo.tsx
+|   |   |-- message-bubble.tsx
+|   |   |-- message-list.tsx
+|   |   |-- profile-form.tsx
+|   |   |-- sidebar.tsx
+|   |   |-- theme-toggle.tsx
+|   |   |-- ui/
+|   |   |   |-- badge.tsx
+|   |   |   |-- button.tsx
+|   |   |   |-- card.tsx
+|   |   |   |-- input.tsx
+|   |   |   |-- skeleton.tsx
+|   |   |   `-- textarea.tsx
+|   |   `-- user-search.tsx
+|   |-- lib/
+|   |   |-- api.ts
+|   |   |-- auth.ts
+|   |   |-- mock-data.ts
+|   |   |-- utils.ts
+|   |   `-- websocket.ts
+|   |-- store/chatStore.ts
+|   |-- types/chat.ts
+|   |-- next.config.mjs
+|   |-- package.json
+|   |-- package-lock.json
+|   |-- postcss.config.mjs
+|   |-- tailwind.config.ts
+|   `-- tsconfig.json
+|-- ops/
+|   `-- docker-compose.yml
+`-- docs/
+    |-- (generated project docs)
+
+Shared resources
+|-- Backend docs under backend/docs/
+|-- Frontend shared UI primitives under frontend/components/ui/
+|-- Frontend auth/token helpers under frontend/lib/auth.ts
+|-- Frontend API client under frontend/lib/api.ts
+|-- Frontend websocket helper under frontend/lib/websocket.ts
+|-- Backend Channels websocket stack under backend/config/chat/
+
+Environment files
+|-- No committed .env file found
+|-- Backend settings attempt to load ops/.env
+|-- ops/docker-compose.yml expects a sibling .env file for Postgres
+
+Docker files
+|-- ops/docker-compose.yml
+|-- No Dockerfile committed
+
+Deployment files
+|-- backend/main.py
+|-- backend/config/config/asgi.py
+|-- backend/config/config/wsgi.py
+|-- ops/docker-compose.yml
+
+Inaccessible paths
+|-- None during repository inspection

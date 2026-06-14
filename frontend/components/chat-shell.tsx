@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { hasSession } from "@/lib/auth";
-import { ChatWebSocket } from "@/lib/websocket";
+import { ChatWebSocket, UserNotificationsWebSocket } from "@/lib/websocket";
 import { useChatStore } from "@/store/chatStore";
 import { ChatHeader } from "./chat-header";
 import { ChatInput } from "./chat-input";
@@ -23,6 +23,7 @@ export function ChatShell() {
     loadingMessages,
     loadInitialData,
     receiveMessage,
+    receiveConversation,
     setTyping,
     markMessageRead,
     deleteMessage
@@ -31,6 +32,7 @@ export function ChatShell() {
   const [mobileConversationOpen, setMobileConversationOpen] = useState(false);
   const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
   const socketRef = useRef<ChatWebSocket | null>(null);
+  const notificationSocketRef = useRef<UserNotificationsWebSocket | null>(null);
 
   const activeConversation = useMemo(
     () => conversations.find((conversation) => conversation.id === activeConversationId) ?? null,
@@ -45,6 +47,26 @@ export function ChatShell() {
 
     void loadInitialData();
   }, [loadInitialData, router]);
+
+  useEffect(() => {
+    if (!hasSession() || !currentUser) {
+      notificationSocketRef.current?.disconnect();
+      notificationSocketRef.current = null;
+      return;
+    }
+
+    const socket = new UserNotificationsWebSocket({
+      onConversationCreated: receiveConversation
+    });
+
+    socket.connect();
+    notificationSocketRef.current = socket;
+
+    return () => {
+      socket.disconnect();
+      notificationSocketRef.current = null;
+    };
+  }, [currentUser, receiveConversation]);
 
   useEffect(() => {
     if (!activeConversationId || !activeConversation || !currentUser) {

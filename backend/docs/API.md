@@ -6,7 +6,7 @@
 - HTTP user APIs: `/api/users/`
 - HTTP chat APIs: `/api/`
 - Admin: `/admin/`
-- WebSocket: `ws/chat/<conversation_id>/`
+- WebSocket: `ws/chat/<conversation_id>/` and `ws/notifications/`
 
 ## Authentication Endpoints
 
@@ -209,7 +209,11 @@ Request schema:
 
 Response schema:
 
-- Paginated list of user summary objects
+- Paginated DRF response
+- `count`: total number of matching users
+- `next`: URL for the next page or `null`
+- `previous`: URL for the previous page or `null`
+- `results`: array of user summary objects
 
 Status:
 
@@ -479,6 +483,52 @@ Outbound event schema:
 - Typing payloads
 - Read receipts
 - Error payloads
+
+Status:
+
+- Implemented
+- Untested
+
+Related files:
+
+- `config/chat/consumers.py`
+- `config/chat/middleware.py`
+- `config/chat/routing.py`
+- `config/config/asgi.py`
+
+### `ws/notifications/`
+
+Purpose:
+
+- User-level websocket for presence and new-conversation notifications
+
+Auth required:
+
+- Yes, JWT via `Authorization: Bearer <token>` or `?token=...`
+
+Permissions:
+
+- Authenticated user only
+
+Event schema:
+
+- None from the client today
+
+Outbound event schema:
+
+- `{"type": "conversation_created", "conversation": {...}}`
+
+Conversation payload shape:
+
+- `id`: conversation UUID
+- `username`: other participant username
+- `avatar`: other participant avatar or null
+- `lastMessage`: latest message content
+- `lastMessageAt`: ISO timestamp for the latest message
+- `unreadCount`: unread count for the recipient
+- `participantId`: other participant user id
+- `isOnline`: other participant presence flag
+- `lastSeen`: other participant last seen timestamp or null
 
 Status:
 

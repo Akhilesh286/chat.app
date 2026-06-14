@@ -23,22 +23,12 @@ class ChatConsumer(AsyncWebsocketConsumer):
             await self.close(code=4004)
             return
 
-        await self.channel_layer.group_add(
-            self.room_group_name,
-            self.channel_name
-        )
-
+        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
         await self.accept()
-        await self.set_user_presence(True)
 
     async def disconnect(self, close_code):
         if hasattr(self, "room_group_name"):
-            await self.channel_layer.group_discard(
-                self.room_group_name,
-                self.channel_name
-            )
-        if getattr(self, "user", None) and self.user.is_authenticated:
-            await self.set_user_presence(False)
+            await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
 
     async def receive(self, text_data):
         try:
@@ -78,10 +68,19 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 "type": "broadcast_event",
                 "payload": {
                     "type": "message",
-                    "message": message,
+                    "message": message["message"],
                 },
-            }
+            },
         )
+
+        if message["is_first_message"]:
+            await self.channel_layer.group_send(
+                f"user_{message['recipient_id']}",
+                {
+                    "type": "conversation_created",
+                    "payload": message["conversation"],
+                },
+            )
 
     async def handle_typing(self, data):
         await self.channel_layer.group_send(
@@ -93,7 +92,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
                     "user_id": self.user.id,
                     "is_typing": bool(data.get("is_typing")),
                 },
-            }
+            },
         )
 
     async def handle_read(self, data):
@@ -116,7 +115,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
                     "message_id": int(message_id),
                     "read_by": self.user.id,
                 },
-            }
+            },
         )
 
     async def broadcast_event(self, event):
@@ -127,17 +126,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def get_conversation(self):
-        return Conversation.objects.filter(
-            id=self.conversation_id
-        ).filter(
+        return Conversation.objects.filter(id=self.conversation_id).filter(
             Q(user1_id=self.user.id) | Q(user2_id=self.user.id)
         ).first()
-
-    @database_sync_to_async
-    def set_user_presence(self, is_online):
-        self.user.is_online = is_online
-        self.user.last_seen = None if is_online else timezone.now()
-        self.user.save(update_fields=["is_online", "last_seen"])
 
     @database_sync_to_async
     def is_blocked(self):
@@ -153,14 +144,32 @@ class ChatConsumer(AsyncWebsocketConsumer):
             sender_id=self.user.id,
             content=content,
         )
+        recipient = self.conversation.user2 if self.conversation.user1_id == self.user.id else self.conversation.user1
+        is_first_message = Message.objects.filter(conversation=self.conversation).count() == 1
+
         return {
-            "id": message.id,
-            "conversation": str(message.conversation_id),
-            "sender": message.sender_id,
-            "sender_username": self.user.username,
-            "content": message.content,
-            "is_read": message.is_read,
-            "created_at": message.created_at.isoformat(),
+            "message": {
+                "id": message.id,
+                "conversation": str(message.conversation_id),
+                "sender": message.sender_id,
+                "sender_username": self.user.username,
+                "content": message.content,
+                "is_read": message.is_read,
+                "created_at": message.created_at.isoformat(),
+            },
+            "is_first_message": is_first_message,
+            "recipient_id": recipient.id,
+            "conversation": {
+                "id": str(self.conversation.id),
+                "username": self.user.username,
+                "avatar": self.user.avatar,
+                "lastMessage": message.content,
+                "lastMessageAt": message.created_at.isoformat(),
+                "unreadCount": 1,
+                "participantId": str(self.user.id),
+                "isOnline": bool(self.user.is_online),
+                "lastSeen": self.user.last_seen.isoformat() if self.user.last_seen else None,
+            },
         }
 
     @database_sync_to_async
@@ -170,3 +179,37 @@ class ChatConsumer(AsyncWebsocketConsumer):
             conversation_id=self.conversation_id,
         ).exclude(sender_id=self.user.id).update(is_read=True)
         return updated > 0
+
+
+class UserNotificationsConsumer(AsyncWebsocketConsumer):
+    async def connect(self):
+        self.user = self.scope.get("user")
+        if not self.user or not self.user.is_authenticated:
+            await self.close(code=4001)
+            return
+
+        self.room_group_name = f"user_{self.user.id}"
+        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
+        await self.accept()
+        await self.set_user_presence(True)
+
+    async def disconnect(self, close_code):
+        if hasattr(self, "room_group_name"):
+            await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
+        if getattr(self, "user", None) and self.user.is_authenticated:
+            await self.set_user_presence(False)
+
+    async def conversation_created(self, event):
+        await self.send_json({
+            "type": "conversation_created",
+            "conversation": event["payload"],
+        })
+
+    async def send_json(self, payload):
+        await self.send(text_data=json.dumps(payload, default=str))
+
+    @database_sync_to_async
+    def set_user_presence(self, is_online):
+        self.user.is_online = is_online
+        self.user.last_seen = None if is_online else timezone.now()
+        self.user.save(update_fields=["is_online", "last_seen"])
